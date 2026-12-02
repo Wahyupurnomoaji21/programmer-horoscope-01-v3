@@ -16,7 +16,7 @@
 // CI pipeline, no deleted production database, no 3 a.m. hotfix, no
 // coffee, no "works on my machine". Jupiter, not Mercury; the
 // autocomplete ghost, not the reviewer or the blame log.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -60,6 +60,15 @@ function emitEntry(): void {
   mkdirSync(dir, { recursive: true });
   const target = join(dir, OUTPUT_NAME);
   writeFileSync(target, ENTRY_LINE, { encoding: "utf8" });
+  // Round-trip check: the file on disk must be byte-identical to the
+  // validated line, so a truncated or mangled write can never pass
+  // silently. Any mismatch aborts instead of reporting success.
+  const onDisk = readFileSync(target, { encoding: "utf8" });
+  if (onDisk !== ENTRY_LINE) {
+    throw new Error(
+      `entry.txt round-trip mismatch: wrote ${ENTRY_LINE.length} chars, read back ${onDisk.length} chars`,
+    );
+  }
   console.log(`entry.txt written (${checked.chars} chars): ${ENTRY_LINE}`);
 }
 
